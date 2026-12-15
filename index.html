@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="nl">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Goal Tune Soundboard</title>
+
+<style>
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #eef6ff;
+    color: #003366;
+    margin: 0;
+    padding: 20px;
+    text-align: center;
+}
+
+h1 {
+    color: #0066cc;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+}
+
+button {
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 15px;
+    margin: 5px;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+button:active {
+    background-color: #004c99;
+}
+
+.add-button {
+    display: inline-block;
+    background-color: #007bff;
+    color: white;
+    padding: 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    margin: 15px;
+    font-size: 18px;
+}
+
+input[type="file"] {
+    display: none;
+}
+
+.controls {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.fade {
+    background-color: #1557a0;
+}
+
+.stop {
+    background-color: #dc3545;
+}
+
+.song {
+    background-color: white;
+    border: 2px solid #007bff;
+    border-radius: 15px;
+    padding: 12px;
+    margin: 12px 0;
+}
+
+.play {
+    width: 95%;
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+
+.small {
+    font-size: 14px;
+    padding: 10px;
+}
+
+.info {
+    font-size: 13px;
+    color: #456;
+    margin-top: 25px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🏐 GOAL TUNE SOUNDBOARD</h1>
+
+<p>Jouw muziek voor iedere korfbalgoal!</p>
+
+<label class="add-button">
+
+➕ Muziek toevoegen
+
+<input
+    type="file"
+    id="musicFiles"
+    accept="audio/*"
+    multiple
+>
+
+</label>
+
+<div class="controls">
+
+<button class="fade" onclick="fadeOut()">
+🔉 Fade-out 3 sec
+</button>
+
+<button class="stop" onclick="stopMusic()">
+⏹ STOP
+</button>
+
+</div>
+
+<p id="status">Voeg je eerste nummer toe!</p>
+
+<div id="songList"></div>
+
+<p class="info">
+Testversie: na het vernieuwen van de pagina
+moet je de muziek opnieuw toevoegen.
+</p>
+
+</div>
+
+<script>
+
+// Alle toegevoegde nummers
+let songs = [];
+
+// Muziekspeler
+let audio = new Audio();
+
+// Fade-out
+let fadeTimer = null;
+
+// Nummer dat speelt
+let currentSong = null;
+
+
+// MUZIEK TOEVOEGEN
+
+document.getElementById("musicFiles")
+.addEventListener("change", function(event) {
+
+    const files = event.target.files;
+
+    for (let file of files) {
+
+        const song = {
+            name: file.name.replace(/\.[^.]+$/, ""),
+            url: URL.createObjectURL(file)
+        };
+
+        songs.push(song);
+    }
+
+    event.target.value = "";
+
+    showSongs();
+
+});
+
+
+// MUZIEK AFSPELEN
+
+function playSong(index) {
+
+    stopMusic();
+
+    const song = songs[index];
+
+    currentSong = song;
+
+    audio.src = song.url;
+
+    audio.volume = 1;
+
+    audio.currentTime = 0;
+
+    audio.play().then(function() {
+
+        document.getElementById("status").textContent =
+            "Speelt: " + song.name;
+
+    }).catch(function() {
+
+        document.getElementById("status").textContent =
+            "Dit nummer kan niet worden afgespeeld.";
+
+    });
+
+}
+
+
+// MUZIEK DIRECT STOPPEN
+
+function stopMusic() {
+
+    if (fadeTimer !== null) {
+        cancelAnimationFrame(fadeTimer);
+        fadeTimer = null;
+    }
+
+    audio.pause();
+
+    try {
+        audio.currentTime = 0;
+    } catch (error) {
+        // Geen nummer geladen
+    }
+
+    audio.volume = 1;
+
+    currentSong = null;
+
+    document.getElementById("status").textContent =
+        "Muziek gestopt";
+
+}
+
+
+// FADE-OUT VAN 3 SECONDEN
+
+function fadeOut() {
+
+    if (audio.paused) {
+        return;
+    }
+
+    if (fadeTimer !== null) {
+        cancelAnimationFrame(fadeTimer);
+    }
+
+    const startVolume = audio.volume;
+
+    const startTime = performance.now();
+
+    function fadeStep(now) {
+
+        const elapsed = now - startTime;
+
+        const progress = Math.min(
+            elapsed / 3000,
+            1
+        );
+
+        audio.volume = Math.max(
+            0,
+            startVolume * (1 - progress)
+        );
+
+        if (progress >= 1) {
+
+            stopMusic();
+
+        } else {
+
+            fadeTimer = requestAnimationFrame(fadeStep);
+
+        }
+
+    }
+
+    fadeTimer = requestAnimationFrame(fadeStep);
+
+}
+
+
+// NUMMER VERWIJDEREN
+
+function removeSong(index) {
+
+    const song = songs[index];
+
+    if (currentSong === song) {
+
+        stopMusic();
+
+        audio.removeAttribute("src");
+
+        audio.load();
+
+    }
+
+    URL.revokeObjectURL(song.url);
+
+    songs.splice(index, 1);
+
+    showSongs();
+
+}
+
+
+// NUMMER VERPLAATSEN
+
+function moveSong(index, direction) {
+
+    const newIndex = index + direction;
+
+    if (
+        newIndex < 0 ||
+        newIndex >= songs.length
+    ) {
+        return;
+    }
+
+    const temporary = songs[index];
+
+    songs[index] = songs[newIndex];
+
+    songs[newIndex] = temporary;
+
+    showSongs();
+
+}
+
+
+// ALLE NUMMERS LATEN ZIEN
+
+function showSongs() {
+
+    const list = document.getElementById("songList");
+
+    list.innerHTML = "";
+
+    songs.forEach(function(song, index) {
+
+        const box = document.createElement("div");
+
+        box.className = "song";
+
+
+        // AFSPEELKNOP
+
+        const playButton = document.createElement("button");
+
+        playButton.className = "play";
+
+        playButton.textContent = "▶ " + song.name;
+
+        playButton.onclick = function() {
+            playSong(index);
+        };
+
+        box.appendChild(playButton);
+
+
+        // REGELAFBREKING
+
+        box.appendChild(document.createElement("br"));
+
+
+        // OMHOOG
+
+        const upButton = document.createElement("button");
+
+        upButton.className = "small";
+
+        upButton.textContent = "⬆️";
+
+        upButton.onclick = function() {
+            moveSong(index, -1);
+        };
+
+        box.appendChild(upButton);
+
+
+        // OMLAAG
+
+        const downButton = document.createElement("button");
+
+        downButton.className = "small";
+
+        downButton.textContent = "⬇️";
+
+        downButton.onclick = function() {
+            moveSong(index, 1);
+        };
+
+        box.appendChild(downButton);
+
+
+        // VERWIJDEREN
+
+        const deleteButton = document.createElement("button");
+
+        deleteButton.className = "small";
+
+        deleteButton.textContent = "🗑️";
+
+        deleteButton.onclick = function() {
+            removeSong(index);
+        };
+
+        box.appendChild(deleteButton);
+
+
+        list.appendChild(box);
+
+    });
+
+}
+
+
+// ALS MUZIEK AFGELOPEN IS
+
+audio.addEventListener("ended", function() {
+
+    if (fadeTimer !== null) {
+        cancelAnimationFrame(fadeTimer);
+        fadeTimer = null;
+    }
+
+    currentSong = null;
+
+    document.getElementById("status").textContent =
+        "Nummer afgelopen";
+
+});
+
+</script>
+
+</body>
+</html>
